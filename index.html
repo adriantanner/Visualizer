@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Visualizer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,600&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: quiet; the visuals speak, the chrome whispers.
+IDEA: a blank wall seen up close, with a tuning desk beside it.
+PICTURE: the full-bleed canvas is the picture; only a slim panel floats over it.
+COLOUR and TYPE: the effect's own surface colour fills the screen; dark glass panel, lilac #b9a7ff accent, DM Sans.
+LAYOUT: canvas fills the screen; controls dock right, a bottom sheet under 700px.
+*/
+:root{color-scheme:dark;--panel:rgba(18,16,26,.88);--ink:#ece9f5;--dim:#a39dba;--line:rgba(255,255,255,.1);--acc:#b9a7ff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#16161d;color:var(--ink);font:15px/1.45 "DM Sans",system-ui,sans-serif;overflow:hidden}
+#stage{position:fixed;top:0;left:0;right:344px;bottom:0;width:calc(100% - 344px);height:100%;display:block;cursor:crosshair;touch-action:none}
+body.nopanel #stage{right:0;width:100%}
+.head h1,.head .sub{padding-right:76px}
+.x{position:absolute;top:12px;right:12px;min-height:36px;font-size:13px;padding:0 12px}
+#panel{position:fixed;top:12px;right:12px;bottom:12px;width:320px;background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;transition:transform .25s ease,opacity .25s;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+#panel.hide{transform:translateX(calc(100% + 24px));opacity:0;pointer-events:none}
+.head{position:relative;padding:16px 16px 10px;border-bottom:1px solid var(--line)}
+h1{font-size:17px;font-weight:600;margin:0 0 2px}
+.sub{color:var(--dim);font-size:13px;margin:0}
+select,button{font:inherit;color:var(--ink);background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:9px;min-height:40px;padding:0 12px}
+select{width:100%;margin-top:10px;font-size:16px}
+button{cursor:pointer}button:hover{background:rgba(255,255,255,.14)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.body{flex:1;overflow-y:auto;padding:4px 16px 12px}
+.grp{font-size:13px;color:var(--acc);margin:16px 0 4px;font-weight:600}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 8px;padding:5px 0}
+.row label{font-size:14px}
+.row output{font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.row input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--acc);height:26px;margin:2px 0 0}
+.row input[type=color]{width:56px;height:34px;border:1px solid var(--line);border-radius:8px;background:none;padding:2px}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.presets button{min-height:34px;font-size:13px;padding:0 10px}
+.pal{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+.sw{width:36px;height:36px;min-height:0;padding:0;border-radius:50%;border:2px solid transparent}
+.sw.sel{border-color:#fff;box-shadow:0 0 0 2px var(--acc)}
+.pal .op{width:36px;height:36px;min-height:0;padding:0;border-radius:50%;font-size:18px;line-height:1}
+input.rainbow{-webkit-appearance:none;appearance:none;height:22px!important;border-radius:11px;background:linear-gradient(90deg,hsl(0,90%,55%),hsl(60,90%,55%),hsl(120,90%,55%),hsl(180,90%,55%),hsl(240,90%,55%),hsl(300,90%,55%),hsl(360,90%,55%));margin-top:6px!important}
+input.rainbow::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #222;cursor:pointer}
+input.rainbow::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid #222;cursor:pointer}
+.ci{border:1px solid var(--line);border-radius:10px;padding:8px 10px 6px;margin:8px 0}
+.cih{display:flex;align-items:center;gap:8px;font-size:14px}
+.dot{width:22px;height:22px;border-radius:50%;flex:none;border:1px solid rgba(255,255,255,.3)}
+.del{margin-left:auto;min-height:32px;font-size:12px;padding:0 10px}
+.add{width:100%;margin-top:4px}
+.ci input[type=range]{display:block;width:100%;margin:8px 0 0}
+input.grad{-webkit-appearance:none;appearance:none;height:16px;border-radius:8px}
+input.grad::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid #222;cursor:pointer}
+input.grad::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid #222;cursor:pointer}
+.cil{display:flex;justify-content:space-between;color:var(--dim);font-size:11px;margin-top:4px}
+.hint{color:var(--dim);font-size:12px;margin:2px 0 0}
+.foot{padding:10px 16px 14px;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.foot button{font-size:13px;padding:0 6px}
+.keys{grid-column:1/-1;color:var(--dim);font-size:12px;margin:4px 0 0}
+#copybox{grid-column:1/-1;display:none;width:100%;height:70px;font:12px/1.4 ui-monospace,monospace;background:#000;color:var(--ink);border:1px solid var(--line);border-radius:8px}
+#show{position:fixed;right:14px;bottom:14px;display:none;background:var(--panel);backdrop-filter:blur(10px)}
+#show.on{display:block}
+#act{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;position:fixed;bottom:28px;left:calc((100% - 344px)/2);transform:translateX(-50%);min-height:64px;min-width:160px;padding:0 32px;border-radius:32px;font-size:20px;font-weight:600;background:rgba(28,26,40,.92);border:1px solid rgba(185,167,255,.55);box-shadow:0 6px 24px rgba(0,0,0,.25)}
+#act:hover{background:rgba(48,44,68,.95)}
+body.nopanel #act{left:50%}
+@media(max-width:700px){
+ #stage{right:0;width:100%;height:calc(50vh - 16px)}
+ body.nopanel #stage{height:100%}
+ .keys{display:none}.foot{padding:8px 12px}.head{padding:12px 12px 8px}.body{padding:0 12px 10px}
+ #panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;height:50vh}
+ #panel.hide{transform:translateY(calc(100% + 16px))}
+ #act{left:50%;bottom:calc(50vh + 20px)}
+ body.nopanel #act{bottom:28px}
+}
+</style>
+</head>
+<body>
+<canvas id="stage" aria-label="Animated visual effect"></canvas>
+<aside id="panel">
+ <div class="head">
+  <h1>Visualizer</h1>
+  <button class="x" id="hide2" aria-label="Hide controls">Hide ›</button>
+  <p class="sub">Pick an effect and shape it with the sliders.</p>
+  <select id="effect" aria-label="Effect"></select>
+  <div class="presets" id="presets"></div>
+ </div>
+ <div class="body" id="controls"></div>
+ <div class="foot">
+  <button id="pause">Pause</button>
+  <button id="reset">Reset</button>
+  <button id="full">Full screen</button>
+  <button id="copy">Copy settings</button>
+  <button id="savedef" style="grid-column:span 2">Save as default</button>
+  <textarea id="copybox" readonly aria-label="Settings text"></textarea>
+  <p class="keys">Click or hold the scene to interact (move the center, or close your eyes). Keys: space pause, H hide panel, F full screen.</p>
+ </div>
+</aside>
+<button id="show">Show controls</button>
+<button id="act" hidden>Blink</button>
+<script>
+{
+/* ---------- shared helpers every effect can use ---------- */
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a||1),0,1);return t*t*(3-2*t)};
+const hexToRgb=h=>{const n=parseInt(h.slice(1),16);return[n>>16&255,n>>8&255,n&255]};
+
+/* ---------- effect registry ----------
+   Each effect: name, params [{id,label,group,min,max,step,def,fmt,type}], presets {name:{...}},
+   init(env,P) -> state, frame(ctx,env,P,state,dt), pointer?(x,y,env,P,state).
+   Param types: range (default), "color" (picker), "palette" (repeating list of hues with a rainbow selector).
+   Later effects (sparkles, paper, lightning, scans, static) plug in here. */
+const EFFECTS={
+ rings:{
+  name:"1. Radiating color lines",
+  params:[
+   {id:"thick",label:"Line thickness",group:"Lines",min:1,max:40,step:.5,def:7,fmt:v=>v+" px"},
+   {id:"spacing",label:"Line spacing",group:"Lines",min:4,max:120,step:1,def:17,fmt:v=>v+" px"},
+   {id:"speed",label:"Radiation speed",group:"Lines",min:0,max:200,step:1,def:14,fmt:v=>v+" px/s"},
+   {id:"fade",label:"Fade-out distance",group:"Lines",min:30,max:1600,step:10,def:190,fmt:v=>v+" px"},
+   {id:"fadeSoft",label:"Fade softness",group:"Lines",min:0,max:1,step:.01,def:.5},
+   {id:"opacity",label:"Strength",group:"Lines",min:.05,max:1,step:.01,def:.92},
+   {id:"edge",label:"Edge softness",group:"Lines",min:0,max:1,step:.01,def:.3},
+   {id:"colors",label:"Color pattern",group:"Color",type:"palette",def:[{h:90,s:90,l:50},{h:0,s:90,l:70},{h:210,s:100,l:50}]},
+   {id:"wobble",label:"Wobbliness",group:"Shape",min:0,max:1,step:.01,def:.4},
+   {id:"lumps",label:"Lumpiness",group:"Shape",min:1,max:12,step:1,def:5},
+   {id:"morph",label:"Shape change speed",group:"Shape",min:0,max:2,step:.01,def:.35},
+   {id:"bg",label:"Surface color",group:"Scene",type:"color",def:"#16161d"},
+  ],
+  presets:{
+   "Lime, red, blue":{},
+   "Like the drawing":{colors:[{h:345,s:80,l:42}],bg:"#e8e6dc"},
+   "Rainbow":{colors:[0,30,55,120,195,240,280].map(h=>({h,s:85,l:50})),thick:6,spacing:14,fade:320,wobble:.3},
+   "Fine and fast":{thick:2,spacing:7,speed:45,fade:500,wobble:.25,lumps:7},
+   "Wide and slow":{thick:14,spacing:34,speed:8,fade:420,wobble:.5},
+  },
+  init(env,P){
+   const S={rings:[],t:0,cx:null,cy:null,count:0};
+   // fill the screen already in motion, so it opens mid-effect (oldest first, newest last)
+   for(let r=P.fade;r>=0;r-=P.spacing)S.rings.push({r,born:-r/Math.max(P.speed,1),n:S.count++});
+   return S;
+  },
+  pointer(x,y,env,P,S){S.cx=x/env.w;S.cy=y/env.h},
+  frame(ctx,env,P,S,dt){
+   const {w,h}=env,vc=env.center(),cx=S.cx!=null?S.cx*w:vc[0],cy=S.cy!=null?S.cy*h:vc[1];
+   S.t+=dt;
+   for(const k of S.rings)k.r+=P.speed*dt;
+   // emit a new ring each time the newest one has moved one spacing out
+   let guard=0;
+   while(guard++<200){const nw=S.rings[S.rings.length-1];
+    if(nw&&nw.r<P.spacing)break;
+    S.rings.push({r:nw?nw.r-P.spacing:0,born:S.t,n:S.count++})}
+   S.rings=S.rings.filter(k=>k.r<P.fade+P.thick);
+   const cols=P.colors.length?P.colors:[{h:0,s:0,l:40}];
+   const fadeStart=P.fade*(1-Math.max(.02,P.fadeSoft));
+   ctx.lineJoin=ctx.lineCap="round";
+   for(const k of S.rings){
+    if(k.r<0)continue;
+    const a=P.opacity*smooth(0,P.thick*.8+1,k.r)*(1-smooth(fadeStart,P.fade,k.r));
+    if(a<=0.003)continue;
+    // shape: slow-changing lumps shared by neighbouring rings, so they nest like the drawing
+    const ph=k.born*P.morph*.25+S.t*P.morph*.05, amp=P.wobble*(1.5+k.r*.12);
+    const pts=Math.min(180,Math.max(20,Math.round(k.r*.5)));
+    ctx.beginPath();
+    for(let i=0;i<=pts;i++){
+     const th=i/pts*6.283;
+     const n=Math.sin(th*Math.round(P.lumps*.5)+ph*1.3+1.1)*.45+Math.sin(th*P.lumps+ph*.7+2.3)*.35+Math.sin(th*(P.lumps+3)-ph*1.9)*.2+Math.sin(th*2-ph*.5)*.35;
+     const rr=Math.max(0,k.r+amp*n);
+     const X=cx+Math.cos(th)*rr,Y=cy+Math.sin(th)*rr;i?ctx.lineTo(X,Y):ctx.moveTo(X,Y);
+    }
+    ctx.closePath();
+    const c=cols[k.n%cols.length],hsl=`${c.h},${c.s}%,${c.l}%`;
+    if(P.edge>0){ctx.lineWidth=P.thick*(1+P.edge*.9);ctx.strokeStyle=`hsla(${hsl},${a*.35*P.edge})`;ctx.stroke()}
+    ctx.lineWidth=P.thick;ctx.strokeStyle=`hsla(${hsl},${a})`;ctx.stroke();
+   }
+  }
+ },
+ paper:{
+  name:"2. Crumpled paper flashes",
+  action:"Close eyes",hold:true,noDrag:true,ver:2,
+  params:[
+   {id:"colors",label:"Line color",group:"Color",type:"palette",hint:"Each line picks one of these colors at random.",def:[{h:215,s:20,l:55}]},
+   {id:"glow",label:"Softness / glow",group:"Color",min:0,max:1,step:.01,def:.35},
+   {id:"bright",label:"Strength",group:"Color",min:.05,max:1,step:.01,def:.85},
+   {id:"thick",label:"Line thickness",group:"Lines",min:.5,max:20,step:.5,def:4,fmt:v=>v+" px"},
+   {id:"len",label:"Line length",group:"Lines",min:.05,max:1.2,step:.01,def:.4,fmt:v=>Math.round(v*100)+"% to center"},
+   {id:"lenVar",label:"Length variety",group:"Lines",min:0,max:1,step:.01,def:.3},
+   {id:"inset",label:"Start in from the edge",group:"Lines",min:0,max:.6,step:.01,def:.1,fmt:v=>Math.round(v*100)+"%"},
+   {id:"jag",label:"Jaggedness",group:"Lines",min:0,max:1,step:.01,def:.45},
+   {id:"gaps",label:"Breaks in the lines",group:"Lines",min:0,max:.6,step:.01,def:.15},
+   {id:"dirVar",label:"Direction variety",group:"Lines",min:0,max:1,step:.01,def:.25},
+   {id:"seg",label:"Kink spacing",group:"Lines",min:4,max:80,step:1,def:26,fmt:v=>v+" px"},
+   {id:"count",label:"Number of lines",group:"Lines",min:1,max:60,step:1,def:8},
+   {id:"spread",label:"Start spacing: even ↔ random",group:"Lines",min:0,max:1,step:.01,def:.1},
+   {id:"branch",label:"How many branches",group:"Branches",min:0,max:1,step:.01,def:.85},
+   {id:"bSpread",label:"Branch spacing: even ↔ random",group:"Branches",min:0,max:1,step:.01,def:.2},
+   {id:"bAlt",label:"Alternate sides",group:"Branches",min:0,max:1,step:.01,def:.7},
+   {id:"bLevels",label:"Branches off branches",group:"Branches",min:1,max:4,step:1,def:2,fmt:v=>v+(v>1?" levels":" level")},
+   {id:"bLen",label:"Branch length",group:"Branches",min:.05,max:1.5,step:.01,def:.38,fmt:v=>Math.round(v*100)+"% of parent"},
+   {id:"bAngle",label:"Branch angle",group:"Branches",min:5,max:120,step:1,def:55,fmt:v=>v+"°"},
+   {id:"bThick",label:"Branch thickness",group:"Branches",min:.1,max:1,step:.01,def:.9,fmt:v=>Math.round(v*100)+"% of parent"},
+   {id:"bFade",label:"Branch brightness",group:"Branches",min:.1,max:1,step:.01,def:.95,fmt:v=>Math.round(v*100)+"%"},
+   {id:"linger",label:"How long the pattern lingers",group:"Timing",min:0,max:2,step:.005,def:.075,fmt:v=>Math.round(v*1000)+" ms"},
+   {id:"fadeOut",label:"Fade-out time",group:"Timing",min:0,max:2,step:.005,def:.08,fmt:v=>Math.round(v*1000)+" ms"},
+   {id:"grow",label:"Time to reach full length",group:"Timing",min:0,max:1,step:.005,def:0,fmt:v=>v?Math.round(v*1000)+" ms":"instant"},
+   {id:"bg",label:"Eyes-open surface",group:"Scene",type:"color",def:"#ffffff"},
+   {id:"blinkBg",label:"Eyes-closed color",group:"Scene",type:"color",def:"#16161d"},
+   {id:"glowColors",label:"Glow colors",group:"Purple glow",type:"palette",hint:"The pattern drifts slowly between these colors.",def:[{h:272,s:55,l:42},{h:290,s:45,l:36}]},
+   {id:"glowAmt",label:"Glow strength",group:"Purple glow",min:0,max:1,step:.01,def:.3},
+   {id:"glowScale",label:"Pattern size",group:"Purple glow",min:.1,max:2.5,step:.01,def:1.1},
+   {id:"glowCover",label:"How much is filled",group:"Purple glow",min:.05,max:.95,step:.01,def:.42,fmt:v=>Math.round(v*100)+"%"},
+   {id:"glowWarp",label:"Swirl / amorphousness",group:"Purple glow",min:0,max:3,step:.05,def:1.1},
+   {id:"glowSpeed",label:"Movement speed",group:"Purple glow",min:0,max:1,step:.01,def:.12},
+   {id:"glowSoft",label:"Edge softness",group:"Purple glow",min:.05,max:1,step:.01,def:.85},
+   {id:"staticAmt",label:"Visual static",group:"Static",min:0,max:1,step:.01,def:.2},
+   {id:"staticBright",label:"Static brightness",group:"Static",min:.05,max:1,step:.01,def:.45},
+   {id:"glowIn",label:"Fade-in time",group:"Purple glow",min:0,max:5,step:.05,def:1.2,fmt:v=>v.toFixed(2)+" s"},
+  ],
+  presets:{
+   "Like the drawing":{},
+   "Soft creases":{glow:.6,count:16,branch:.5,bLen:.45,bAngle:40,bThick:.6,bFade:.75,gaps:0,dirVar:.1,seg:22,jag:.55,len:.45,bAlt:.3,bSpread:.6},
+   "Sharp cracks":{thick:2,jag:.85,seg:12,glow:.3,bright:1,branch:.8,bLevels:3,bAngle:55,bLen:.35,count:24},
+   "Wide and hazy":{thick:10,glow:.95,jag:.4,seg:40,count:10,len:.7},
+   "Warm":{colors:[{h:35,s:60,l:55},{h:15,s:50,l:50}]},
+  },
+  init(){return{t:0,blinkAt:-99,lines:[],since:0,seed:1,previewUntil:-1,gt:0,closedFor:0}},
+  pointer(x,y,env,P,S){this.act(env,P,S)},
+  release(env,P,S){S.closed=false},
+  // live preview: moving a Lines or Color slider redraws the same pattern and holds it on screen
+  onParam(p,env,P,S){
+   if(!['Lines','Color','Branches','Purple glow','Static'].includes(p.group))return;
+   const shape=['inset','len','lenVar','jag','seg','count','spread','gaps','dirVar','bSpread','bAlt','branch','bLevels','bLen','bAngle'].includes(p.id);
+   if(shape||!S.lines.length)this.build(env,P,S);
+   S.previewUntil=S.t+1.5;
+  },
+  act(env,P,S){
+   // eyes close: the screen stays dark while held, and the lines flash once
+   S.closed=true;S.blinkAt=S.t;S.previewUntil=-1;S.seed=Math.floor(Math.random()*1e9);this.build(env,P,S);
+  },
+  build(env,P,S){
+   // seeded randomness, so the same blink reshapes smoothly while a slider is dragged
+   let st=S.seed>>>0;const rnd=()=>{st=st+0x6D2B79F5|0;let t=Math.imul(st^st>>>15,1|st);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+   const {w,h}=env,[cx,cy]=env.center();
+   const R=Math.hypot(w,h)/2;
+   const lines=[];
+   let made=0;
+   const make=(x,y,head,L,depth)=>{
+    const pts=[[x,y,0]];let hd=head,d=0,side=rnd()<.5?-1:1;
+    // branches come at a steady rhythm along the stem: every few kinks, less steady as "Branch spacing" goes random
+    const every=1+(1-P.branch)*5;let next=every*(.5+rnd()*.5);
+    while(d<L){
+     hd+=(rnd()*2-1)*P.jag*1.1;
+     // pull back toward the original heading so lines keep their direction
+     hd+=(head-hd)*(1-P.jag)*.5;
+     const s=P.seg*(.6+rnd()*.8);
+     x+=Math.cos(hd)*s;y+=Math.sin(hd)*s;d+=s;
+     pts.push([x,y,pts.length>1&&rnd()<P.gaps?1:0]);
+     if(P.branch>0&&depth<P.bLevels&&d<L*.95&&made<1500&&--next<=0){
+      made++;next=every*(1+(rnd()*2-1)*P.bSpread);
+      side=rnd()<P.bAlt?-side:(rnd()<.5?-1:1);
+      const ang=P.bAngle*Math.PI/180*(.75+rnd()*.5);
+      make(x,y,hd+side*ang,Math.max(P.seg*.8,L*P.bLen*(.6+rnd()*.8)),depth+1);
+     }
+    }
+    lines.push({pts,len:d,ci:Math.floor(rnd()*1000),depth,delay:depth?0:rnd()*.15,wf:.85+rnd()*.3});
+   };
+   const a0=rnd()*6.283;
+   for(let i=0;i<P.count;i++){
+    // evenly spaced around the edge, nudged by the spacing-randomness slider
+    const a=a0+(i+(rnd()-.5)*P.spread*2)/P.count*6.283;
+    // start just outside the edge of the screen, along a ray from the center
+    const tx=Math.abs(Math.cos(a))>1e-6?(Math.cos(a)>0?w-cx:cx)/Math.abs(Math.cos(a)):1e9;
+    const ty=Math.abs(Math.sin(a))>1e-6?(Math.sin(a)>0?h-cy:cy)/Math.abs(Math.sin(a)):1e9;
+    const edge=Math.min(tx,ty)*(1-P.inset*(.5+rnd()))+8;
+    const x=cx+Math.cos(a)*edge,y=cy+Math.sin(a)*edge;
+    const L=edge*P.len*(1-P.lenVar*rnd());
+    make(x,y,a+Math.PI+(rnd()*2-1)*P.dirVar*Math.PI/2,Math.max(P.seg,L),0);
+   }
+   S.lines=lines;S.patAt=S.blinkAt;
+  },
+  glow(ctx,env,P,S,k){
+   const {w,h}=env,cell=8,gw=Math.ceil(w/cell),gh=Math.ceil(h/cell);
+   if(!S.off||S.off.width!==gw||S.off.height!==gh){S.off=document.createElement('canvas');S.off.width=gw;S.off.height=gh;S.octx=S.off.getContext('2d');S.img=S.octx.createImageData(gw,gh)}
+   const cols=(P.glowColors.length?P.glowColors:[{h:272,s:55,l:42}]).map(c=>{
+    const s=c.s/100,l=c.l/100,f=n=>{const kk=(n+c.h/30)%12;return 255*(l-s*Math.min(l,1-l)*Math.max(-1,Math.min(kk-3,9-kk,1)))};return[f(0),f(8),f(4)]});
+   if(P.glowAmt>0){
+    // one continuous, domain-warped field: shapes stretch, join and split like a lava lamp
+    const t=S.gt*P.glowSpeed*3,K=6/(P.glowScale*Math.min(w,h)),W=P.glowWarp,th=1-2*P.glowCover,sf=.08+P.glowSoft*.6;
+    const d=S.img.data,A=255*P.glowAmt*k,nc=cols.length;
+    for(let gy=0,o=0;gy<gh;gy++){const Y=(gy+.5)*cell*K;
+     for(let gx=0;gx<gw;gx++,o+=4){const X=(gx+.5)*cell*K;
+      const wx=X+W*Math.sin(Y*1.3+t*.9)+W*.5*Math.sin(Y*2.7-t*.6+1.7);
+      const wy=Y+W*Math.sin(X*1.1-t*.7+2.1)+W*.5*Math.sin(X*2.3+t*.5);
+      const v=(Math.sin(wx+t*.3)+Math.sin(wy*1.2-t*.25+1)+Math.sin((wx+wy)*.7+t*.2+2))/3;
+      const a=smooth(th-sf,th+sf,v);
+      let cm=(.5+.5*Math.sin(wx*.45-wy*.35+t*.15))*(nc>1?nc-1:0);const i0=Math.floor(cm),fr=cm-i0,c0=cols[i0],c1=cols[Math.min(nc-1,i0+1)];
+      d[o]=c0[0]+(c1[0]-c0[0])*fr;d[o+1]=c0[1]+(c1[1]-c0[1])*fr;d[o+2]=c0[2]+(c1[2]-c0[2])*fr;d[o+3]=A*a}}
+    S.octx.putImageData(S.img,0,0);
+    ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(S.off,0,0,w,h);ctx.restore();
+   }
+   // single-pixel visual static over the closed-eye dark
+   if(P.staticAmt>0){
+    const Wd=cv.width,Hd=cv.height,n=Math.round(P.staticAmt*P.staticAmt*Wd*Hd/90);
+    ctx.save();ctx.setTransform(1,0,0,1,0,0);
+    ctx.globalAlpha=P.staticBright*k;
+    for(let b=0;b<12;b++){ctx.fillStyle=`hsl(${b*30+Math.random()*30},100%,60%)`;
+     for(let i=0,m=Math.ceil(n/12);i<m;i++)ctx.fillRect((Math.random()*Wd)|0,(Math.random()*Hd)|0,1,1)}
+    ctx.restore();
+   }
+  },
+  frame(ctx,env,P,S,dt){
+   const {w,h}=env;S.t+=dt;
+   // eyes closed: the whole surface switches to the blink color, then straight back
+   const prev=S.t<S.previewUntil;
+   if(S.closed||prev){ctx.fillStyle=P.blinkBg;ctx.fillRect(0,0,w,h)}
+   // lava-lamp glow: only moves while the eyes are closed
+   if(S.closed){S.closedFor+=dt;S.gt+=dt}else S.closedFor=0;
+   if((S.closed||prev)&&(P.glowAmt>0||P.staticAmt>0))this.glow(ctx,env,P,S,prev?1:(P.glowIn>0?smooth(0,P.glowIn,S.closedFor):1));
+   if(!S.lines.length)return;
+   const pt=prev?1e3:S.t-S.patAt;if(pt<0)return;
+   const held=pt-P.grow-P.linger;
+   const A=P.bright*(prev||held<=0?1:P.fadeOut>0?1-clamp(held/P.fadeOut,0,1):0);
+   if(A<=0.002){S.lines=[];return}
+   ctx.lineJoin=ctx.lineCap="round";
+   for(const ln of S.lines){
+    // main lines grow inward from the edge; branches appear once their parent reaches them
+    const g=P.grow>0?clamp((pt-ln.delay)/P.grow,0,1):1;
+    const n=ln.pts.length-1;let upto=g*n;
+    if(ln.depth){if(g<.5)continue;upto=clamp((g-.5)*2,0,1)*n}
+    if(upto<=0)continue;
+    const full=Math.floor(upto),fr=upto-full;
+    ctx.beginPath();ctx.moveTo(ln.pts[0][0],ln.pts[0][1]);
+    for(let i=1;i<=full;i++){const q=ln.pts[i];q[2]?ctx.moveTo(q[0],q[1]):ctx.lineTo(q[0],q[1])}
+    if(full<n&&!ln.pts[full+1][2]){const a=ln.pts[full],b=ln.pts[full+1];ctx.lineTo(a[0]+(b[0]-a[0])*fr,a[1]+(b[1]-a[1])*fr)}
+    const cols=P.colors.length?P.colors:[{h:0,s:0,l:50}],c=cols[ln.ci%cols.length],lw=P.thick*P.bThick**ln.depth*ln.wf,base=`${c.h},${c.s}%,${c.l}%`,a=A*P.bFade**ln.depth;
+    if(P.glow>0){
+     ctx.lineWidth=lw*(2+P.glow*6);ctx.strokeStyle=`hsla(${base},${a*.07*P.glow})`;ctx.stroke();
+     ctx.lineWidth=lw*(1.4+P.glow*2);ctx.strokeStyle=`hsla(${base},${a*.18*P.glow})`;ctx.stroke();
+    }
+    ctx.lineWidth=lw;ctx.strokeStyle=`hsla(${base},${a*(.75-P.glow*.35)})`;ctx.stroke();
+   }
+   ctx.globalCompositeOperation="source-over";
+  }
+ },
+ scans:{
+  name:"3. Top-to-bottom line scans",
+  action:"Scan now",noDrag:true,ver:2,
+  params:[
+   {id:"shift",label:"Darker ↔ lighter",group:"Scan",min:-.1,max:.1,step:.001,def:.03,fmt:v=>(v>0?"+":"")+v.toFixed(3)},
+   {id:"band",label:"Band height",group:"Scan",min:2,max:400,step:1,def:46,fmt:v=>v+" px"},
+   {id:"trail",label:"Trail behind the band",group:"Scan",min:0,max:1,step:.01,def:.35},
+   {id:"edge",label:"Edge softness",group:"Scan",min:0,max:1,step:.005,def:.35,fmt:v=>Math.round(v*v*500)+" px fade"},
+   {id:"speckle",label:"Pixel speckle",group:"Scan",min:0,max:1,step:.01,def:.65},
+   {id:"pix",label:"Pixel size",group:"Scan",min:1,max:8,step:1,def:2,fmt:v=>v+" px"},
+   {id:"wavy",label:"Waviness of the band",group:"Scan",min:0,max:1,step:.01,def:.15},
+   {id:"cross",label:"Time to cross the screen",group:"Timing",min:.2,max:10,step:.1,def:2.4,fmt:v=>v.toFixed(1)+" s"},
+   {id:"gap",label:"Pause between scans",group:"Timing",min:0,max:15,step:.1,def:3,fmt:v=>v.toFixed(1)+" s"},
+   {id:"gapVar",label:"Pause randomness",group:"Timing",min:0,max:1,step:.01,def:.35},
+   {id:"bg",label:"Background",group:"Scene",type:"color",def:"#16161d"},
+  ],
+  presets:{
+   "Gentle":{},
+   "Dark sweep":{shift:-.05,band:80,trail:.6,speckle:.4},
+   "Fast flicker":{cross:.7,gap:1,band:20,speckle:.9,shift:.06},
+  },
+  init(){return{t:0,y:null,wait:.6,ph:0,previewUntil:-1}},
+  pointer(x,y,env,P,S){this.act(env,P,S)},
+  // live preview: moving a look slider (not timing) holds the band still in the middle of the screen
+  onParam(p,env,P,S){if(p.group==='Scan')S.previewUntil=S.t+1.5},
+  act(env,P,S){S.y=-(P.band*.5+P.edge*P.edge*250+P.band*.6*P.wavy);S.ph=Math.random()*6.283},
+  frame(ctx,env,P,S,dt){
+   const {w,h}=env;S.t+=dt;
+   const ahead=P.band*.5+P.edge*P.edge*250,behind=P.band*.5+P.trail*P.band*3+P.edge*P.edge*250;
+   if(S.t<S.previewUntil){this.band(ctx,env,P,S,h/2);return}
+   if(S.y==null){S.wait-=dt;if(S.wait<=0)this.act(env,P,S);if(S.y==null)return}
+   S.y+=(h+ahead+behind)/P.cross*dt;
+   if(S.y-behind>h){S.y=null;S.wait=P.gap*(1+(Math.random()*2-1)*P.gapVar);return}
+   this.band(ctx,env,P,S,S.y);
+  },
+  band(ctx,env,P,S,Y){
+   const {w,h}=env,ahead=P.band*.5,behind=ahead+P.trail*P.band*3,fw=P.edge*P.edge*500;
+   if(!P.shift)return;
+   // build the band at pixel-cell resolution, then scale it up crisp
+   const c=P.pix,amp=P.band*.6*P.wavy,top=Math.max(0,Math.floor((Y-behind-fw/2-amp)/c)),bot=Math.min(Math.ceil(h/c),Math.ceil((Y+ahead+fw/2+amp)/c));
+   const gw=Math.ceil(w/c),gh=bot-top;if(gh<=0)return;
+   if(!S.img||S.img.width!==gw||S.img.height<gh){S.off=document.createElement('canvas');S.off.width=gw;S.off.height=Math.ceil(h/c)+2;S.octx=S.off.getContext('2d');S.img=S.octx.createImageData(gw,S.off.height)}
+   const d=S.img.data,v=P.shift>0?255:0,A=255*Math.min(1,Math.abs(P.shift)*1.1);
+   d.fill(0,0,gw*gh*4);
+   for(let gx=0;gx<gw;gx++){
+    const x=gx*c,yc=Y+amp*(Math.sin(x*.006+S.ph)*.7+Math.sin(x*.017-S.t*1.3)*.3);
+    for(let gy=0;gy<gh;gy++){
+     const y=(top+gy)*c,dd=y-yc;
+     // sharper ahead, trailing off behind
+     let pr=dd>0?1-smooth(ahead-fw/2,ahead+fw/2+.5,dd):1-smooth(Math.min(ahead,behind-.5)-fw/2,behind+fw/2,-dd);
+     if(pr<=0)continue;
+     pr*=1-P.speckle+P.speckle*Math.random()*2;
+     const o=(gy*gw+gx)*4;d[o]=d[o+1]=d[o+2]=v;d[o+3]=Math.min(255,A*pr);
+    }
+   }
+   S.octx.clearRect(0,0,gw,gh);S.octx.putImageData(S.img,0,0,0,0,gw,gh);
+   ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(S.off,0,0,gw,gh,0,top*c,gw*c,gh*c);ctx.restore();
+  }
+ },
+ text:{
+  name:"4. Text fry",
+  params:[
+   {id:"size",label:"Text size",group:"Text",min:8,max:48,step:1,def:18,fmt:v=>v+" px"},
+   {id:"lineH",label:"Line spacing",group:"Text",min:1,max:2.4,step:.05,def:1.55,fmt:v=>v.toFixed(2)},
+   {id:"margin",label:"Margins",group:"Text",min:0,max:.3,step:.01,def:0.06,fmt:v=>Math.round(v*100)+"%"},
+   {id:"ink",label:"Text color",group:"Text",type:"color",def:"#ffffff"},
+   {id:"amp",label:"Tremble distance",group:"Tremble",min:0,max:3,step:.05,def:1,fmt:v=>v.toFixed(2)+" px"},
+   {id:"affected",label:"Letters affected",group:"Tremble",min:0,max:1,step:.01,def:0.57,fmt:v=>Math.round(v*100)+"%"},
+   {id:"waveRate",label:"Waves per second",group:"Tremble",min:0,max:4,step:.05,def:0.25},
+   {id:"waveSpeed",label:"Wave speed",group:"Tremble",min:30,max:1500,step:10,def:320,fmt:v=>v+" px/s"},
+   {id:"waveWidth",label:"Wave width",group:"Tremble",min:10,max:800,step:5,def:135,fmt:v=>v+" px"},
+   {id:"quiver",label:"Quiver",group:"Tremble",min:0,max:1,step:.01,def:0.45},
+   {id:"dirRand",label:"Direction: outward ↔ random",group:"Tremble",min:0,max:1,step:.01,def:0.35},
+   {id:"arcLen",label:"Arc length",group:"Wave shape",min:80,max:3000,step:10,def:1120,fmt:v=>v+" px"},
+   {id:"arcForm",label:"Time for an arc to form",group:"Wave shape",min:0,max:4,step:.05,def:1,fmt:v=>v.toFixed(2)+" s"},
+   {id:"arcCurve",label:"Arc curve: flat ↔ round",group:"Wave shape",min:0,max:1,step:.01,def:0.8},
+   {id:"grayAmt",label:"Letters turning gray",group:"Edges",min:0,max:1,step:.01,def:0.24},
+   {id:"grayStart",label:"Gray starts at",group:"Edges",min:0,max:.95,step:.01,def:0.57,fmt:v=>Math.round(v*100)+"% out"},
+   {id:"grayShade",label:"Gray shade",group:"Edges",min:20,max:95,step:1,def:88,fmt:v=>v+"% light"},
+   {id:"grayChange",label:"How often letters change",group:"Edges",min:0,max:5,step:.05,def:0.6,fmt:v=>v+" /s"},
+   {id:"staticAmt",label:"Rainbow static amount",group:"Static",min:0,max:1,step:.01,def:0.2},
+   {id:"staticBright",label:"Static brightness",group:"Static",min:.05,max:1,step:.01,def:0.7},
+   {id:"bg",label:"Background",group:"Scene",type:"color",def:"#16161d"},
+  ],
+  presets:{
+   "My settings":{},
+   "Subtle":{amp:.35,affected:.45,waveWidth:260,quiver:.3,arcForm:2,arcLen:650,arcCurve:.45,waveRate:.7,waveSpeed:380,grayAmt:.45,grayStart:.4,grayShade:72,staticAmt:.25},
+   "Heavy fry":{amp:1.5,affected:.9,waveWidth:120,waveRate:2,waveSpeed:600,quiver:.9,dirRand:.6,grayAmt:.8,grayStart:.2,grayChange:2,staticAmt:.6},
+   "Still with static":{amp:0,grayAmt:.3,staticAmt:.5},
+  },
+  LOREM:["Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.",
+   "Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt explicabo. Nemo enim ipsam voluptatem quia voluptas sit aspernatur aut odit aut fugit, sed quia consequuntur magni dolores eos qui ratione voluptatem sequi nesciunt.",
+   "Neque porro quisquam est, qui dolorem ipsum quia dolor sit amet, consectetur, adipisci velit, sed quia non numquam eius modi tempora incidunt ut labore et dolore magnam aliquam quaerat voluptatem. Ut enim ad minima veniam, quis nostrum exercitationem ullam corporis suscipit laboriosam, nisi ut aliquid ex ea commodi consequatur?",
+   "Quis autem vel eum iure reprehenderit qui in ea voluptate velit esse quam nihil molestiae consequatur, vel illum qui dolorem eum fugiat quo voluptas nulla pariatur? At vero eos et accusamus et iusto odio dignissimos ducimus qui blanditiis praesentium voluptatum deleniti atque corrupti quos dolores et quas molestias excepturi sint occaecati cupiditate non provident."],
+  FONT:'-apple-system,"Helvetica Neue",Helvetica,Arial,sans-serif',
+  init(){return{t:0,waves:[],acc:0,chars:[],key:'',cx:null,cy:null}},
+  pointer(x,y,env,P,S){S.cx=x/env.w;S.cy=y/env.h},
+  layout(ctx,env,P,S){
+   const {w,h}=env,key=[w,h,P.size,P.lineH,P.margin].join();
+   if(S.key===key)return;S.key=key;
+   ctx.font=`${P.size}px ${this.FONT}`;
+   const mx=Math.round(w*P.margin),my=Math.round(h*P.margin),maxW=w-mx*2,lh=P.size*P.lineH,sp=ctx.measureText(' ').width;
+   const chars=[];let y=my+P.size,p=0;
+   while(y<h-my+lh*.2){
+    const words=this.LOREM[p++%this.LOREM.length].split(' ');let x=mx;
+    for(const wd of words){
+     const ww=ctx.measureText(wd).width;
+     if(x>mx&&x+ww>mx+maxW){x=mx;y+=lh;if(y>h-my+lh*.2)break}
+     for(let i=0;i<wd.length;i++){
+      const cxp=x+ctx.measureText(wd.slice(0,i)).width;
+      chars.push({ch:wd[i],x:Math.round(cxp),y:Math.round(y),u:Math.random(),v:Math.random(),j:Math.random()*2-1,ph:Math.random()*6.283})}
+     x+=ww+sp;
+    }
+    y+=lh*2;
+   }
+   S.chars=chars;
+  },
+  frame(ctx,env,P,S,dt){
+   const {w,h}=env;S.t+=dt;
+   this.layout(ctx,env,P,S);
+   const cx=(S.cx??.5)*w,cy=(S.cy??.5)*h,maxD=Math.hypot(Math.max(cx,w-cx),Math.max(cy,h-cy));
+   // waves start at the center and travel outward, each with its own slight twist in direction
+   S.acc+=P.waveRate*dt*(.5+Math.random());
+   // each wave is an arc: it grows in from a short piece and sweeps outward across the page
+   while(S.acc>=1){S.acc--;
+    const phi=Math.random()*6.283,D=3000-2850*P.arcCurve,back=Math.random()*maxD*.5;
+    S.waves.push({phi,ox:cx-Math.cos(phi)*D,oy:cy-Math.sin(phi)*D,D,r:D-back-P.waveWidth,age:0,rot:(Math.random()*2-1)*P.dirRand*Math.PI/2})}
+   for(const wv of S.waves){wv.r+=P.waveSpeed*dt;wv.age+=dt}
+   S.waves=S.waves.filter(wv=>wv.r-wv.D<maxD+P.waveWidth*3);
+   ctx.font=`${P.size}px ${this.FONT}`;ctx.textBaseline="alphabetic";
+   const [ir,ig,ib]=hexToRgb(P.ink),grey=`hsl(0,0%,${P.grayShade}%)`,ink=P.ink;
+   const reroll=P.grayChange*dt;
+   let last='';
+   for(const c of S.chars){
+    const dx=c.x-cx,dy=c.y-cy,d=Math.hypot(dx,dy)||1;
+    let ox=0,oy=0;
+    if(P.amp>0&&c.v<P.affected)for(const wv of S.waves){
+     const vx=c.x-wv.ox,vy=c.y-wv.oy,dv=Math.hypot(vx,vy);
+     let e=Math.exp(-(((dv-wv.r)/P.waveWidth)**2));if(e<.02)continue;
+     const al=Math.atan2(vy,vx);let da=Math.abs(al-wv.phi)%6.283;if(da>Math.PI)da=6.283-da;
+     const half=(P.arcLen*(P.arcForm>0?smooth(0,P.arcForm,wv.age)*.9+.1:1)/2)/Math.max(wv.r,1);
+     e*=1-smooth(half*.15,half,da);if(e<.02)continue;
+     const a=al+wv.rot+c.j*P.dirRand*.8;
+     const m=P.amp*e*(1-P.quiver*.5+P.quiver*.5*Math.sin(S.t*45+c.ph));
+     ox+=Math.cos(a)*m;oy+=Math.sin(a)*m;
+    }
+    if(Math.random()<reroll)c.u=Math.random();
+    const isGray=c.u<P.grayAmt*smooth(P.grayStart,1,d/maxD);
+    const col=isGray?grey:ink;if(col!==last){ctx.fillStyle=col;last=col}
+    ctx.fillText(c.ch,c.x+ox,c.y+oy);
+   }
+   // single-device-pixel rainbow static
+   if(P.staticAmt>0){
+    const W=cv.width,H=cv.height,n=Math.round(P.staticAmt*P.staticAmt*W*H/120);
+    ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=P.staticBright;
+    const per=Math.ceil(n/12);
+    for(let b=0;b<12;b++){ctx.fillStyle=`hsl(${b*30+Math.random()*30},100%,60%)`;
+     for(let i=0;i<per;i++)ctx.fillRect((Math.random()*W)|0,(Math.random()*H)|0,1,1)}
+    ctx.restore();
+   }
+  }
+ },
+};
+
+/* ---------- framework: canvas, loop, controls, saving ---------- */
+const cv=document.getElementById('stage'),ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+const env={w:innerWidth,h:innerHeight,dpr:1,
+ // middle of the part of the screen the panel doesn't cover
+ center(){return[this.w/2,this.h/2]}};
+let cur='rings',P={},S=null,paused=false,last=performance.now();
+const KEY='viz_v1_';
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const skey=e=>KEY+e+(EFFECTS[e].ver?'_'+EFFECTS[e].ver:'');
+const save=()=>store.set(skey(cur),P);
+
+function resize(){env.dpr=Math.min(2,devicePixelRatio||1);env.w=cv.clientWidth||innerWidth;env.h=cv.clientHeight||innerHeight;
+ cv.width=env.w*env.dpr;cv.height=env.h*env.dpr;ctx.setTransform(env.dpr,0,0,env.dpr,0,0)}
+function paintBg(){const [r,g,b]=hexToRgb(P.bg||'#16161d');const a=1-(P.trail??0);ctx.fillStyle=`rgba(${r},${g},${b},${a})`;ctx.fillRect(0,0,env.w,env.h)}
+const savedDefs={};
+function defaults(e){const o={};for(const p of EFFECTS[e].params)o[p.id]=typeof p.def==='object'?JSON.parse(JSON.stringify(p.def)):p.def;
+ if(savedDefs[e])for(const k in savedDefs[e])if(k in o&&typeof savedDefs[e][k]===typeof o[k])o[k]=JSON.parse(JSON.stringify(savedDefs[e][k]));return o}
+const fmtVal=(p,v)=>p.fmt?p.fmt(+v):(p.step<1?(+v).toFixed(2):String(v));
+const swColor=c=>`hsl(${c.h},${c.s}%,${c.l}%)`;
+const satBg=c=>`linear-gradient(90deg,hsl(${c.h},0%,${c.l}%),hsl(${c.h},100%,${c.l}%))`;
+const lightBg=c=>`linear-gradient(90deg,#000,hsl(${c.h},${c.s}%,50%),#fff)`;
+function paletteHtml(p){
+ const c=P[p.id];
+ return `<div class="row" style="display:block"><label>${p.label}</label>
+ <p class="hint">${p.hint||"Lines repeat these colors in order, from the center out."}</p>
+ <div id="pal_${p.id}">${c.map((x,i)=>`<div class="ci" data-i="${i}">
+  <div class="cih"><span class="dot" style="background:${swColor(x)}"></span><span>Color ${i+1}</span>${c.length>1?`<button class="del" data-op="del" data-i="${i}" aria-label="Remove color ${i+1}">Remove</button>`:''}</div>
+  <input type="range" class="rainbow" data-k="h" min="0" max="360" step="1" value="${x.h}" aria-label="Color ${i+1} hue">
+  <input type="range" class="grad" data-k="s" min="0" max="100" step="1" value="${x.s}" aria-label="Color ${i+1} saturation" style="background:${satBg(x)}">
+  <input type="range" class="grad" data-k="l" min="5" max="95" step="1" value="${x.l}" aria-label="Color ${i+1} lightness" style="background:${lightBg(x)}">
+  <div class="cil"><span>Hue</span><span>Saturation</span><span>Lightness</span></div></div>`).join('')}
+ <button class="add" data-op="add">Add a color</button></div></div>`;
+}
+const changed=p=>{const E=EFFECTS[cur];if(E.onParam)E.onParam(p,env,P,S)};
+function buildControls(){
+ const E=EFFECTS[cur];let html='',g='';
+ for(const p of E.params){
+  if(p.group!==g){g=p.group;html+=`<div class="grp">${g}</div>`}
+  if(p.type==='palette')html+=paletteHtml(p);
+  else if(p.type==='color')html+=`<div class="row"><label for="p_${p.id}">${p.label}</label><input type="color" id="p_${p.id}" value="${P[p.id]}"></div>`;
+  else html+=`<div class="row"><label for="p_${p.id}">${p.label}</label><output id="o_${p.id}">${fmtVal(p,P[p.id])}</output><input type="range" id="p_${p.id}" min="${p.min}" max="${p.max}" step="${p.step}" value="${P[p.id]}"></div>`;
+ }
+ $('controls').innerHTML=html;
+ for(const p of E.params){
+  if(p.type==='palette'){
+   const box=$('pal_'+p.id);
+   box.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const c=P[p.id];
+    if(b.dataset.op==='add'){const l=c[c.length-1]||{h:0,s:90,l:50};c.push({h:(l.h+60)%360,s:l.s,l:l.l})}
+    else if(b.dataset.op==='del'&&c.length>1)c.splice(+b.dataset.i,1);
+    save();buildControls();changed(p)});
+   box.addEventListener('input',ev=>{const t=ev.target,ci=t.closest('.ci');if(!ci||!t.dataset.k)return;
+    const x=P[p.id][+ci.dataset.i];x[t.dataset.k]=+t.value;
+    ci.querySelector('.dot').style.background=swColor(x);
+    const [,sI,lI]=ci.querySelectorAll('input');sI.style.background=satBg(x);lI.style.background=lightBg(x);save();changed(p)});
+   continue;
+  }
+  $('p_'+p.id).addEventListener('input',ev=>{
+   P[p.id]=p.type==='color'?ev.target.value:+ev.target.value;
+   if(!p.type)$('o_'+p.id).textContent=fmtVal(p,P[p.id]);
+   save();changed(p)});
+ }
+ $('presets').innerHTML=Object.keys(E.presets||{}).map(n=>`<button data-p="${n}">${n}</button>`).join('');
+}
+function load(e){cur=e;P=Object.assign(defaults(e),store.get(skey(e))||{});
+S=EFFECTS[e].init(env,P);buildControls();
+ const E=EFFECTS[e];$('act').hidden=!E.action;$('act').textContent=E.action||'';$('effect').value=e;
+ if(location.hash.slice(1)!==e)try{history.replaceState(null,'','#'+e)}catch(x){}
+ store.set('viz_last',e)}
+const actDown=()=>{const E=EFFECTS[cur];if(E.act&&!S.closed)E.act(env,P,S)};
+const actUp=()=>{const E=EFFECTS[cur];if(E.release)E.release(env,P,S)};
+$('act').addEventListener('click',()=>{const E=EFFECTS[cur];if(!E.hold&&E.act)E.act(env,P,S)});
+$('act').addEventListener('pointerdown',ev=>{if(!EFFECTS[cur].hold)return;ev.preventDefault();try{$('act').setPointerCapture(ev.pointerId)}catch(x){}actDown()});
+for(const t of ['pointerup','pointercancel','lostpointercapture'])$('act').addEventListener(t,()=>{if(EFFECTS[cur].hold)actUp()});
+$('act').addEventListener('contextmenu',ev=>ev.preventDefault());
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(EFFECTS[h]&&!EFFECTS[h].soon&&h!==cur)load(h)});
+
+$('effect').innerHTML=Object.entries(EFFECTS).map(([k,e])=>`<option value="${k}"${e.soon?' disabled':''}>${e.name}</option>`).join('');
+$('effect').addEventListener('change',ev=>load(ev.target.value));
+$('presets').addEventListener('click',ev=>{const n=ev.target.dataset.p;if(!n)return;
+ P=Object.assign(defaults(cur),JSON.parse(JSON.stringify(EFFECTS[cur].presets[n])));save();S=EFFECTS[cur].init(env,P);buildControls()});
+$('reset').addEventListener('click',()=>{P=defaults(cur);save();S=EFFECTS[cur].init(env,P);buildControls()});
+const togglePause=()=>{paused=!paused;$('pause').textContent=paused?'Play':'Pause'};
+$('pause').addEventListener('click',togglePause);
+const setHidden=h=>{$('panel').classList.toggle('hide',h);$('show').classList.toggle('on',h);document.body.classList.toggle('nopanel',h);resize()};
+$('hide2').addEventListener('click',()=>setHidden(true));
+$('show').addEventListener('click',()=>setHidden(false));
+const goFull=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}};
+$('full').addEventListener('click',goFull);
+$('copy').addEventListener('click',()=>{
+ const txt=EFFECTS[cur].name+' '+JSON.stringify(P);const box=$('copybox');
+ box.value=txt;box.style.display='block';box.select();
+ try{navigator.clipboard.writeText(txt).then(()=>{$('copy').textContent='Copied';setTimeout(()=>$('copy').textContent='Copy settings',1500)}).catch(()=>{})}catch(e){}
+});
+let dragging=false;
+const ptr=ev=>{const E=EFFECTS[cur];if(E.pointer)E.pointer(ev.clientX,ev.clientY,env,P,S)};
+cv.addEventListener('pointerdown',ev=>{dragging=true;ptr(ev)});
+cv.addEventListener('pointermove',ev=>{if(dragging&&!EFFECTS[cur].noDrag)ptr(ev)});
+addEventListener('pointerup',()=>{if(dragging&&EFFECTS[cur].hold)actUp();dragging=false});
+addEventListener('blur',actUp);
+addEventListener('keydown',ev=>{if(/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName))return;
+ const k=ev.key.toLowerCase();if(k==='enter'&&ev.target.tagName==='BUTTON')return;
+ if(k===' '){ev.preventDefault();togglePause()}
+ else if(k==='h')setHidden(!$('panel').classList.contains('hide'));
+ else if(k==='f')goFull();
+ else if(k==='b'||k==='enter'){const E=EFFECTS[cur];if(ev.repeat&&E.hold)return;if(E.hold)actDown();else if(E.act)E.act(env,P,S)}});
+addEventListener('keyup',ev=>{const k=ev.key.toLowerCase();if((k==='b'||k==='enter')&&EFFECTS[cur].hold)actUp()});
+addEventListener('resize',resize);
+// shared defaults: "Save as default" stores the current values with the page, so they load for everyone and Claude can read them
+let dbP=null;
+if(window.claude&&claude.use){dbP=claude.use('db').then(db=>{if(!db)return null;
+  Promise.all(Object.keys(EFFECTS).filter(k=>!EFFECTS[k].soon).map(k=>db.doc('defaults/'+k).get().then(sn=>{if(sn.exists)savedDefs[k]=JSON.parse(JSON.stringify(sn.data().values||{}))}).catch(()=>{})))
+   .then(()=>{if(savedDefs[cur]&&!store.get(skey(cur)))load(cur)});
+  return db}).catch(()=>null)}
+$('savedef').addEventListener('click',async()=>{const b=$('savedef'),say=(t)=>{b.textContent=t;setTimeout(()=>b.textContent='Save as default',2200)};
+ const db=dbP?await dbP:null;if(!db){say('Saving works only on the claude.ai page');return}
+ try{const vals=JSON.parse(JSON.stringify(P));await db.doc('defaults/'+cur).set({values:vals,effect:EFFECTS[cur].name});savedDefs[cur]=vals;say('Saved as default')}
+ catch(e){say("Couldn't save")}});
+
+function loop(now){
+ const dt=Math.min(.05,(now-last)/1000);last=now;
+ if(!paused){paintBg();EFFECTS[cur].frame(ctx,env,P,S,dt)}
+ requestAnimationFrame(loop);
+}
+{const h=location.hash.slice(1),l=store.get('viz_last');resize();load(EFFECTS[h]&&!EFFECTS[h].soon?h:(EFFECTS[l]&&!EFFECTS[l].soon?l:'rings'))}requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
